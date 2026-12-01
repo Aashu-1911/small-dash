@@ -12,7 +12,7 @@ queue<int> buffer;
 const int BUFFER_SIZE = 5;
 
 // Synchronization variables
-counting_semaphore<5> empty(BUFFER_SIZE);
+counting_semaphore<5> emptySlots(BUFFER_SIZE);
 counting_semaphore<5> full(0);
 
 mutex mtx;
@@ -25,7 +25,7 @@ bool ready = false;
 // Producer function
 void producer() {
     for (int i = 1; i <= 5; i++) {
-        empty.acquire();
+        emptySlots.acquire();
 
         mtx.lock();
 
@@ -50,7 +50,7 @@ void consumer() {
         cout << "Consumer consumed: " << item << endl;
 
         mtx.unlock();
-        empty.release();
+        emptySlots.release();
 
         this_thread::sleep_for(chrono::milliseconds(500));
     }

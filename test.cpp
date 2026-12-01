@@ -1,82 +1,81 @@
-#include<iostream>
-#include<unistd.h>
-#include<cstring>
-#include<sys/types.h>
-#include<sys/wait.h>
-#include<cstdlib>
+#include <iostream>
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+#include <semaphore.h>
+#include <queue>
+#include <chrono>
 
 using namespace std;
 
-int main(){
-    pipe pipe1[2];
-    pipe pipe2[2];
+queue<int> buffer;
+const int BUFFER_SIZE = 3;
 
-    char message[200];
-    char buffer[200];
-    const reply[] = "Message received successfully";
-    pid_t pid;
+mutex mtx;
+condition_variable cv;
+sem_t emptySlots;
 
-    if(pipe(pipe1) == -1){
-        perror("Pipe 1 creation failed");
-        exit(1);
-    }
-    if(pipe(pipe2) == -1){
-        perror("Pipe 2 creation failed");
-        exit(1);
-    }
+bool finished = false;
 
-    pid = fork();
+void producer() {
+    for (int i = 1; i <= 5; i++) {
+        sem_wait(&emptySlots);
 
-    if(pid < 0){
-        perror("Fork failed");
-        exit(1);
-    }
-    if(pid == 0){
-        close(pipe1[1]);
-        close(pipe2[0]);
+        {
+            lock_guard<mutex> lock(mtx);
 
-        cout<<"Child process started\n";
-        cout<<"Enter child pid: "<<getpid()<<"\n";
-
-        ssize_t n = read(pipe1[0], buffer, sizeof(buffer)-1);
-        if(n <= 0){
-            perror("Child creation failed");
-            exit(1);
+            buffer.push(i);
+            cout << "Producer produced: " << i << endl;
         }
-        buffer[n] = '\0';
-        cout<<"Child received: "<<buffer<<"\n";
-        write(pipe2[1], reply, strlen(reply)+1);
-        cout<<"Child sent message to Parent\n";
-        close(pipe1[0]);
-        close(pipe2[1]);
-        cout<<"Child process terminated\n";
-        exit(0);
+
+        cv.notify_one();
+        this_thread::sleep_for(chrono::milliseconds(500));
     }
-    else{
-        close(pipe1[0]);
-        close(pipe2[1]);
-        cout<<"\nParent Process Started\n";
-        cout<<"Parent PID : "<<getpid()<<"\n";
-        cout<<"Child PID : "<<pid<<"\n";
 
-        cout<<"\nEnter a message for child: ";
-        cin.getline(message, sizeof(message));
+    {
+        lock_guard<mutex> lock(mtx);
+        finished = true;
+    }
 
-        write(pipe1[1], message, strlen(message)+1);
-        cout<<"\nParent message sent successfully\n";
+    cv.notify_all();
+}
 
-        ssize_t n = read(pipe2[0], buffer, sizeof(buffer)-1);
-        if(n<=0){
-            perror("Parent read failed");
-            exit(1);
+void consumer() {
+    while (true) {
+        unique_lock<mutex> lock(mtx);
+
+        cv.wait(lock, [] {
+            return !buffer.empty() || finished;
+        });
+
+        if (buffer.empty() && finished) {
+            break;
         }
-        buffer[n] = '\0';
-        cout<<"Parent Received : "<<buffer<<"\n";
-        close(pipe1[1]);
-        close(pipe2[0]);
 
-        wait(NULL);
-        cout<<"\nChild process completed successfully\n";
-        cout<<"\nParent process terminated\n";
+        int item = buffer.front();
+        buffer.pop();
+
+        cout << "Consumer consumed: " << item << endl;
+
+        lock.unlock();
+        sem_post(&emptySlots);
+
+        this_thread::sleep_for(chrono::milliseconds(700));
     }
+}
+
+int main() {
+    sem_init(&emptySlots, 0, BUFFER_SIZE);
+
+    thread t1(producer);
+    thread t2(consumer);
+
+    t1.join();
+    t2.join();
+
+    sem_destroy(&emptySlots);
+
+    cout << "Synchronization completed." << endl;
+
+    return 0;
 }
