@@ -1,0 +1,45 @@
+Enter number of processes: 5
+Enter number of resources: 3
+
+Enter Allocation Matrix:
+0 1 0
+2 0 0
+3 0 2
+2 1 1
+0 0 2
+
+Enter Maximum Matrix:
+7 5 3
+3 2 2
+9 0 2
+2 2 2
+4 3 3
+
+Enter Available Resources:
+3 3 2
+
+
+
+===========================================================================================================
+practical 6 
+Test Case 1 – Basic input
+Recommended
+Enter number of pages: 12
+Enter page reference string: 1 2 3 4 1 2 5 1 2 3 4 5
+Enter number of frames: 3
+
+
+Run it three times with different choices:
+- Choice 1 – FIFO
+- Choice 2 – LRU
+- Choice 3 – Optimal
+Test Case 2 – Easy input
+Enter number of pages: 8
+Enter page reference string: 1 2 3 1 2 4 1 2
+Enter number of frames: 3
+
+
+Test Case 3 – More page faults
+Enter number of pages: 13
+Enter page reference string: 7 0 1 2 0 3 0 4 2 3 0 3 2
+Enter number of frames: 3
